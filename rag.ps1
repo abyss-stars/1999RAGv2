@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory, Position=0)]
-    [ValidateSet("init","start","stop","status","import")]
+    [ValidateSet("init","start","stop","status","import","publish")]
     [string]$Action,
     [ValidatePattern('^rag1999v2(-test-[a-z0-9]+)?$')]
     [string]$Project = "rag1999v2",
@@ -28,6 +28,12 @@ try {
     if (!(Test-Path -LiteralPath .env)) { throw 'Run .\rag.ps1 init first' }
     Invoke-RagCompose config --quiet
     switch ($Action) {
+        'publish' {
+            if (!$Source) { throw 'Specify -Source with the locked edition directory' }
+            $dir = Get-Item -LiteralPath $Source
+            if (!(Test-Path -LiteralPath (Join-Path $dir.FullName 'm2.lock.json'))) { throw 'Missing edition lock' }
+            Invoke-RagCompose run --rm --no-deps -v "$($dir.FullName):/input:ro" migrate python -m rag1999.entrypoints.build /input --publish
+        }
         'import' {
             if (!$Source) { throw 'Specify -Source with the mainline directory' }
             $dir = Get-Item -LiteralPath $Source

@@ -4,6 +4,7 @@ from pathlib import Path
 from rag1999.adapters.library import PostgresLibrary
 from rag1999.adapters.postgres import Samples, engine
 from rag1999.application.demo import demo
+from rag1999.application.explore import Explorer
 from rag1999.application.identity import align
 from rag1999.application.retrieval import Retrieval
 from rag1999.application.samples import Archive
@@ -23,6 +24,11 @@ def library() -> PostgresLibrary:
 
 def retrieval() -> Retrieval:
     return Retrieval(library())
+
+
+@lru_cache
+def explorer() -> Explorer:
+    return Explorer(retrieval())
 
 
 def initialize(source: Path | None) -> str:

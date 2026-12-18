@@ -12,7 +12,12 @@ const labels: Record<string, string> = {
   description: "说明",
   profile_field: "档案字段",
   subtitle: "副标题",
-  profile: "合成档案",
+  profile: "档案",
+  activity: "活动剧情", anecdote: "轶事", character: "角色剧情",
+  other: "其他剧情", trails: "独立小径", trail: "小径", trail_title: "小径标题",
+  story: "人物故事", item: "单品", voice: "语音", caption: "题注",
+  variant: "客户端异文", combat: "战斗", group: "分组", missing: "无独立正文",
+  metadata: "仅有副标题", unit_title: "单元标题", heading: "分节",
   mainline: "主线",
   inferred: "版本未确认",
   category: "分类不符",
@@ -56,7 +61,7 @@ function locationOf({
     entry.section === title ? "" : entry.section,
     entry.branch && "分支 " + entry.branch,
     "L" + entry.line,
-    (confirmed ? "" : "推定 ") + "v" + version,
+    version === "unknown" ? "版本待核实" : (confirmed ? "" : "推定 ") + "v" + version,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -213,7 +218,7 @@ export default function Archive() {
     };
   }, []);
   const docs = catalog?.documents ?? [];
-  const vs = [...new Set(docs.map((d) => d.version))].sort((a, b) =>
+  const vs = [...new Set(docs.filter(d=>d.confirmed).map((d) => d.version))].sort((a, b) =>
     a.localeCompare(b, "en", { numeric: true }),
   );
   const submitted = new URLSearchParams(scope);
@@ -225,7 +230,7 @@ export default function Archive() {
         <b>
           ◈　1999RAG <small>V2</small>
         </b>
-        <span>离线档案　/　M1</span>
+        <span>离线档案　/　M2</span>
       </header>
       <section>
         <div className="seal" aria-hidden="true">
@@ -280,7 +285,7 @@ export default function Archive() {
               <option value="">全部分类</option>
               {[...new Set(docs.map((d) => d.category))].map((c) => (
                 <option value={c} key={c}>
-                  {labels[c]}
+                  {labels[c] || c}
                 </option>
               ))}
             </select>

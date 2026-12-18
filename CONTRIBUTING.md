@@ -29,3 +29,19 @@ uv run --with playwright python tests/e2e/verify_archive.py --port 18791
 ```
 
 如需真实样本测试，按 README 导入指定目录并传相同测试项目名。重跑浏览器脚本时加 `--source <mainline目录>`，将独立扫描原文件并比较 API 游标分页及完整导出。不同源文件用行号、单元和分支定位，真实语料、浏览器下载与日志不提交。
+
+## M2 离线验收
+
+按 README 准备本地来源目录。导入器默认只做验证，显式传入 `--publish` 才切换活动版本。下面的对照命令在已启动的 V2 测试项目执行，输出目录必须放在代码仓库之外。请保留本地输入文件的私密性。
+
+```powershell
+$project = "rag1999v2-test-local"
+$source = "D:\corpus-v2"
+$out = "D:\corpus-v2-checks"
+docker compose -p $project run --rm --no-deps -v "${source}:/input:ro" -v "${out}:/out" app python -m rag1999.entrypoints.build /input --output /out
+docker compose -p $project run --rm --no-deps -v "${PWD}/tools:/app/tools:ro" -v "${out}:/out" app python tools/compare_storage.py /out/rows.jsonl
+.\rag.ps1 publish -Project $project -Source $source
+uv run --with playwright python tests/e2e/verify_library.py "原文字面词" "已收录署名" --port 18791
+```
+
+存储对照使用临时 PostgreSQL schema 和临时 SQLite 文件，程序结束时清理。冷查询指新连接首次查询，恢复指重连并核对行数。查询对照使用相同扁平投影，不等同于服务端完整请求的耗时。

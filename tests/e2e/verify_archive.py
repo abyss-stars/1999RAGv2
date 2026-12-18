@@ -106,7 +106,7 @@ def main():
         for width in (1280, 375):
             page = browser.new_page(viewport={"width": width, "height": 810})
             page.set_default_timeout(6000)
-            page.goto(base)
+            page.goto(base + "/#archive")
             page.locator("article").first.wait_for()
             page.get_by_label("资料分类").select_option("mainline" if args.source else "profile")
             page.get_by_label("搜索原文").fill(q)

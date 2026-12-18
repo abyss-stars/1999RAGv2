@@ -2,7 +2,7 @@
 
 面向《重返未来：1999》剧情考据的本地检索工具，正在开发中。
 
-**当前阶段 M1** 支持按原文片段检索、查看同一段落或分支、精确高亮和导出完整结果。默认仅含三条合成档案。可选导入两章本地剧情，尚无全量语料同步或 AI 问答。首次构建需要网络，运行无需模型密钥。
+**当前阶段 M2** 支持离线剧情资料库、章内阅读、关键词与模糊检索、人物发言、共现和有向提及。原文查证保留精确高亮、上下文及完整 CSV 和 Markdown 导出。默认仅含合成样本，真实语料另行准备。首次构建需要网络，运行无需模型密钥。
 
 ## Windows 快速开始
 
@@ -13,7 +13,7 @@
 .\rag.ps1 start
 ```
 
-打开 [本机页面](http://127.0.0.1:8790/)，搜索“灯”应有两条结果。也可以访问 [健康接口](http://127.0.0.1:8790/api/health)，查看离线状态和样例总数。
+打开 [资料库](http://127.0.0.1:8790/)，或进入[原文查证](http://127.0.0.1:8790/#archive)。全新演示库搜索“灯”应有两条结果。[健康接口](http://127.0.0.1:8790/api/health)返回离线状态和演示样例数，当前语料以[覆盖接口](http://127.0.0.1:8790/api/coverage)为准。
 
 首次初始化生成本地 .env、构建应用并初始化数据库。重复运行不会重置已有密码和数据。更新代码后重新运行 init 和 start。
 
@@ -24,7 +24,36 @@
 
 stop 保留数据库卷，再次运行 start 即可继续使用。不要将 .env 提交到 Git，也不要在保留旧数据库卷时随意删除或重建 .env。
 
-## 导入剧情样本
+## 发布简中全量资料库
+
+另需 Git 和 Python 3.12。在项目外准备独立目录，首次克隆后可离线执行其余步骤。
+
+```powershell
+$source = "D:\corpus-v2"
+git clone --bare https://github.com/VioletWilde/Reverse1999-Story-Compendium.git "$source\story.git"
+python tools/check_story.py $source fc630e6dd5421247a86d72eb2d68dd456ed7fea0 --lock
+.\rag.ps1 publish -Source $source
+```
+
+检查工具只读 Git，在独立目录生成简中副本、双版本清单和增量差异。`--lock` 同时准备版本依据及建库锁。应用校验指定提交、清单、逐文件摘要和单元顺序后事务发布，重复导入相同资料沿用已有发布。刷新浏览器查看当前库。请将语料、清单和人工记录留在本地。
+
+- 关键词按空格分词，在同一条记录内取交集或并集。模糊匹配对一至二字回退到规范化字面匹配。组合检索默认排除客户端异文，原文查证可选择条目类型。首次访问和首次关键词查询会构建内存缓存。
+- 人物默认依据署名，匿名及常见泛称按文档隔离。共现包含先后出场和不同分支。有向提及是发言中的姓名或已确认别名字面命中，仍需结合上下文辨认。
+- 可在独立目录内添加 `people.json`。每条数组记录含 `document, line, digest, speaker, identity, alias, reason`，分别表示文档键、依据行号、文档 SHA-256、原署名、人物 ID、可留空的别名和依据。用人物接口返回的 ID 关联已有署名，或为同名人物指定独立 ID。修正作用于该文档的该署名，别名须出现在证据行。重新发布时不覆盖原文件，摘要变化或身份冲突转为待复核。
+
+### 可选补充资料
+
+每份资料用一个 UTF-8 JSON 文件。下例放在独立目录的 `supplements/wiki/` 下。仅有明确来源的游戏内转录可作证据，评论不参与检索。
+
+```json
+{"origin":"in_game","id":"sample","title":"示例","category":"profile","reference":"本地样本第 1 页","blocks":[{"kind":"transcript","text":"示例内容"},{"kind":"comment","text":"编辑说明"}]}
+```
+
+结构化导出放在 `supplements/export/`，将 `blocks` 改为 `entries`，每项使用 `{"kind":"in_game","text":"示例内容","speaker":"示例署名"}`。署名可省略。类别支持 `profile/story/item/voice`，未知总量不计算覆盖率。来源声明需要维护者核实。添加后重新执行 publish。
+
+## M1 两章回归
+
+下方 import 会切换活动资料库，建议在独立测试项目运行。恢复全量库请再次执行 publish。
 
 准备 [Reverse1999-Story-Compendium 的指定快照](https://github.com/VioletWilde/Reverse1999-Story-Compendium/tree/f6e18439f0aae81d74c3d9a8a9a80b7bcae53c08)，在服务启动后执行下方命令，将示例路径换成该快照中的 mainline 目录。
 
@@ -46,7 +75,3 @@ stop 保留数据库卷，再次运行 start 即可继续使用。不要将 .env
 - **启动失败**　运行 `docker compose logs --tail 50 migrate app worker`，分享诊断前检查敏感信息。migrate 正常完成后退出，worker 在本阶段仅检查数据库连接并待命。
 
 开发与契约检查见 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-## M2-00 离线语料检查
-
-在项目外的独立目录准备上游裸仓库 `story.git`，确保包含 M1 提交及待核验提交。运行 `uv run python tools/check_story.py <独立目录> <40位提交哈希>`。脚本只读 Git，导出简中阅读版到 `snapshots/<提交>`，核对既有副本，并在 `baselines/<提交>` 生成两版清单与 ID 差异。清单含来源信息，请勿提交。检查不会自动切换建库版本、写数据库或调用模型。当前应用仍仅支持 M1 导入。

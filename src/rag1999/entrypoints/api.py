@@ -5,10 +5,12 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from rag1999.application.explore import Explorer, Findings
 from rag1999.application.export import render
 from rag1999.application.retrieval import Context, Result, Retrieval
 from rag1999.application.samples import Archive
-from rag1999.bootstrap import archive, retrieval
+from rag1999.bootstrap import archive, explorer, retrieval
+from rag1999.domain.records import Record
 from rag1999.domain.samples import Sample
 from rag1999.domain.scope import Scope
 
@@ -123,6 +125,79 @@ def evidence(
         return service.context(scope, atom, revision, start, end, full)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+ExploreService = Annotated[Explorer, Depends(explorer)]
+
+
+class Coverage(BaseModel):
+    release: str
+    source: str
+    counts: dict[str, int]
+    missing: list[str]
+    statuses: dict[str, int]
+    chapters: dict[str, dict]
+    review: int
+    expected_supplements: int | None
+
+
+class Candidate(BaseModel):
+    id: str
+    name: str
+    aliases: list[str]
+    count: int
+    basis: str
+
+
+def invoke(fn, *args):
+    try:
+        return fn(*args)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@app.get("/api/coverage")
+def coverage(service: ExploreService) -> Coverage:
+    return Coverage(**service.coverage())
+
+
+@app.get("/api/read/{document}")
+def document_rows(
+    service: ExploreService,
+    scope: Allowed,
+    document: str,
+    unit: str | None = None,
+    release: str | None = None,
+) -> list[Record]:
+    return invoke(service.read, scope, document, unit, release)
+
+
+@app.get("/api/people")
+def candidates(
+    service: ExploreService,
+    scope: Allowed,
+    name: str = Query("", max_length=100),
+    document: str | None = None,
+    release: str | None = None,
+) -> list[Candidate]:
+    return invoke(service.candidates, scope, document, release, name)
+
+
+@app.get("/api/explore")
+def explore(
+    service: ExploreService,
+    scope: Allowed,
+    mode: Literal["all", "any", "fuzzy", "speaker", "unit", "chapter", "mention"],
+    q: str = Query("", max_length=256),
+    person: str | None = None,
+    other: str | None = None,
+    document: str | None = None,
+    release: str | None = None,
+    offset: int = Query(0, ge=0),
+) -> Findings:
+    return invoke(service.search, scope, document, release, mode, q, person, other, offset)
 
 
 dist = Path(__file__).resolve().parents[3] / "web" / "dist"

@@ -146,7 +146,7 @@ def compare(a, b):
     }
 
 
-def run(base, new):
+def run(base, new, lock=False):
     def git(*args):
         return subprocess.check_output(["git", "-C", base / "story.git", *args])
 
@@ -200,7 +200,27 @@ def run(base, new):
         (out / (name + ".json")).write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8"
         )
+    if lock:
+        metadata = git("show", OLD + ":exports/chapter_metadata.json")
+        manifest = out / "m2.json"
+        info = {
+            "source": "https://github.com/VioletWilde/Reverse1999-Story-Compendium.git",
+            "commit": new,
+            "manifest": manifest.relative_to(base).as_posix(),
+            "sha256": digest(manifest.read_bytes()),
+        }
+        for path, raw in (
+            (base / "legacy-metadata.json", metadata),
+            (base / "m2.lock.json", json.dumps(info, indent=2).encode()),
+        ):
+            if path.exists():
+                check(
+                    json.loads(raw) == json.loads(path.read_bytes()),
+                    f"Existing baseline differs: {path}",
+                )
+            else:
+                path.write_bytes(raw)
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]), sys.argv[2])
+    run(Path(sys.argv[1]), sys.argv[2], sys.argv[3:] == ["--lock"])
