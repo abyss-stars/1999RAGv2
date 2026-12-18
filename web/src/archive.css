@@ -1,0 +1,22 @@
+*{box-sizing:border-box}
+body{margin:0;color:#ede4cf;background:radial-gradient(ellipse at 75% 15%,#243f3c,transparent 60%),#101b1b;min-height:100vh;font:16px/1.7 Georgia,"Songti SC",SimSun,serif}
+main{max-width:920px;margin:auto;padding:30px 6vw 80px}
+header,nav{display:flex;align-items:center;justify-content:space-between;color:#bfaf91;font-size:14px}
+header{border-bottom:1px solid #af9b7250;padding-bottom:18px}
+header b{color:#ede4cf;font-size:19px}
+small{font:13px monospace;letter-spacing:2px;color:#d2ad72}
+section{position:relative;padding:76px 0 28px}
+h1{font-size:clamp(36px,6vw,62px);letter-spacing:.09em;line-height:1.2;margin:16px 0}
+p{color:#c0c4b8;font-size:15px}
+.seal{float:right;color:#cfb077;font-size:90px;line-height:130px;text-align:center;border:4px double;border-radius:50%;width:138px;transform:rotate(12deg);opacity:.75}
+form{display:flex;background:#f4ebd8;padding:6px;margin-top:34px;clear:both}
+input,button{border:0;font:inherit}
+input{padding:10px 14px;min-width:0;flex:1;background:transparent;color:#262521}
+button{cursor:pointer;background:#8a422e;color:white;padding:10px 25px}
+button:hover{filter:brightness(1.2)}
+nav{height:42px}
+nav button{padding:0;background:none;color:#e6c797}
+article{border-top:1px solid #af9b7250;display:grid;grid-template-columns:55px 112px 1fr;align-items:baseline;padding:24px 0;font-size:18px}
+strong{color:#d8ba89;font-size:16px}
+mark{background:#e8c287;color:#101b1b}
+@media(max-width:620px){.seal{display:none}section{padding-top:44px}article{grid-template-columns:36px 1fr;gap:6px}article div{grid-column:2}header b{font-size:16px}}

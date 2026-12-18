@@ -1,0 +1,52 @@
+name: rag1999v2
+
+x-db-env: &database
+  POSTGRES_USER: rag1999
+  POSTGRES_DB: rag1999
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run rag.ps1 init first}
+
+x-runtime: &runtime
+  image: ${COMPOSE_PROJECT_NAME}-app:local
+  environment: *database
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: pgvector/pgvector:pg18
+    environment: *database
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "rag1999", "-d", "rag1999"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+
+  migrate:
+    <<: *runtime
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *runtime
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "127.0.0.1:${RAG_HTTP_PORT:-8790}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  worker:
+    <<: *runtime
+    command: ["python", "-m", "rag1999.entrypoints.worker"]
+
+volumes:
+  pgdata:
