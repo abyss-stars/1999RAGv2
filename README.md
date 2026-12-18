@@ -46,3 +46,7 @@ stop 保留数据库卷，再次运行 start 即可继续使用。不要将 .env
 - **启动失败**　运行 `docker compose logs --tail 50 migrate app worker`，分享诊断前检查敏感信息。migrate 正常完成后退出，worker 在本阶段仅检查数据库连接并待命。
 
 开发与契约检查见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## M2-00 离线语料检查
+
+在项目外的独立目录准备上游裸仓库 `story.git`，确保包含 M1 提交及待核验提交。运行 `uv run python tools/check_story.py <独立目录> <40位提交哈希>`。脚本只读 Git，导出简中阅读版到 `snapshots/<提交>`，核对既有副本，并在 `baselines/<提交>` 生成两版清单与 ID 差异。清单含来源信息，请勿提交。检查不会自动切换建库版本、写数据库或调用模型。当前应用仍仅支持 M1 导入。
