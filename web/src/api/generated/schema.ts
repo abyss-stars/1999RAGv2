@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog */
+        get: operations["catalog_api_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evidence/{atom}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence */
+        get: operations["evidence_api_evidence__atom__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -38,10 +89,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Catalog */
+        Catalog: {
+            /** Documents */
+            documents: components["schemas"]["DocumentInfo"][];
+            /** Kinds */
+            kinds: string[];
+            /** Release */
+            release: string;
+        };
+        /** Context */
+        Context: {
+            /** Release */
+            release: string;
+            /** Rows */
+            rows: components["schemas"]["Record"][];
+            /** Status */
+            status: string;
+            target: components["schemas"]["Hit"] | null;
+        };
+        /** DocumentInfo */
+        DocumentInfo: {
+            /** Basis */
+            basis: string;
+            /** Category */
+            category: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /** Entry */
+        Entry: {
+            /** Body */
+            body: string;
+            /** Branch */
+            branch: string;
+            /** Kind */
+            kind: string;
+            /** Line */
+            line: number;
+            /** Section */
+            section: string;
+            /** Speaker */
+            speaker: string;
+            /** Unit */
+            unit: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -61,6 +180,51 @@ export interface components {
              * @constant
              */
             status: "ok";
+        };
+        /** Hit */
+        Hit: {
+            /** End */
+            end: number;
+            record: components["schemas"]["Record"];
+            /** Start */
+            start: number;
+        };
+        /** Record */
+        Record: {
+            /** Atom */
+            atom: string;
+            /** Basis */
+            basis: string;
+            /** Category */
+            category: string;
+            /** Confirmed */
+            confirmed: boolean;
+            /** Document */
+            document: string;
+            entry: components["schemas"]["Entry"];
+            /** Revision */
+            revision: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /** Result */
+        Result: {
+            /** Cursor */
+            cursor: string | null;
+            /** Entries */
+            entries: number;
+            /** Excluded */
+            excluded: {
+                [key: string]: number;
+            };
+            /** Hits */
+            hits: components["schemas"]["Hit"][];
+            /** Release */
+            release: string;
+            /** Total */
+            total: number;
         };
         /** Sample */
         Sample: {
@@ -93,6 +257,103 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    catalog_api_catalog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Catalog"];
+                };
+            };
+        };
+    };
+    evidence_api_evidence__atom__get: {
+        parameters: {
+            query: {
+                revision: string;
+                start: number;
+                end: number;
+                full?: boolean;
+                through?: string | null;
+                versions?: string | null;
+                categories?: string | null;
+                kinds?: string | null;
+            };
+            header?: never;
+            path: {
+                atom: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Context"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_export_get: {
+        parameters: {
+            query: {
+                q: string;
+                release: string;
+                fmt: "csv" | "md";
+                through?: string | null;
+                versions?: string | null;
+                categories?: string | null;
+                kinds?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -131,6 +392,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Sample"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                limit?: number;
+                cursor?: string | null;
+                release?: string | null;
+                through?: string | null;
+                versions?: string | null;
+                categories?: string | null;
+                kinds?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
                 };
             };
             /** @description Validation Error */

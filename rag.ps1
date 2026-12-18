@@ -1,9 +1,10 @@
 param(
     [Parameter(Mandatory, Position=0)]
-    [ValidateSet("init","start","stop","status")]
+    [ValidateSet("init","start","stop","status","import")]
     [string]$Action,
     [ValidatePattern('^rag1999v2(-test-[a-z0-9]+)?$')]
-    [string]$Project = "rag1999v2"
+    [string]$Project = "rag1999v2",
+    [string]$Source
 )
 $ErrorActionPreference = 'Stop'
 function Invoke-RagCompose {
@@ -27,6 +28,12 @@ try {
     if (!(Test-Path -LiteralPath .env)) { throw 'Run .\rag.ps1 init first' }
     Invoke-RagCompose config --quiet
     switch ($Action) {
+        'import' {
+            if (!$Source) { throw 'Specify -Source with the mainline directory' }
+            $dir = Get-Item -LiteralPath $Source
+            if (!$dir.PSIsContainer) { throw 'Expected a source directory' }
+            Invoke-RagCompose run --rm --no-deps -v "$($dir.FullName):/input:ro" migrate python -m rag1999.entrypoints.ingest --source /input
+        }
         'init' {
             Invoke-RagCompose build app
             Invoke-RagCompose up -d --wait db

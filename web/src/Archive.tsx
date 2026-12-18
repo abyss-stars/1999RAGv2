@@ -1,50 +1,398 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { components } from "./api/generated/schema";
 import "./archive.css";
 
-type Health = components["schemas"]["Health"];
-type Sample = components["schemas"]["Sample"];
+type Schema = components["schemas"];
+type Hit = Schema["Hit"];
+const labels: Record<string, string> = {
+  dialogue: "对话",
+  narration: "旁白",
+  choice: "选项",
+  title_card: "标题卡",
+  description: "说明",
+  profile_field: "档案字段",
+  subtitle: "副标题",
+  profile: "合成档案",
+  mainline: "主线",
+  inferred: "版本未确认",
+  category: "分类不符",
+  kind: "条目类型不符",
+  version: "版本不符",
+};
 
-export default function Archive() {
-  const [text, setText] = useState("");
-  const [query, setQuery] = useState("");
-  const [health, setHealth] = useState<Health>();
-  const [rows, setRows] = useState<Sample[]>([]);
-  const [state, setState] = useState<"loading"|"ready"|"error">("loading");
-  const [attempt, retry] = useState(0);
+async function read<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch("/api/" + path, { signal });
+  if (!response.ok)
+    throw Error(
+      response.status === 409
+        ? "资料已更新，请重新检索。"
+        : "读取失败，请检查检索条件或本机服务。",
+    );
+  return response.json();
+}
+
+function Highlight({ hit }: { hit: Hit }) {
+  const chars = Array.from(hit.record.entry.body);
+  return (
+    <>
+      {chars.slice(0, hit.start)}
+      <mark>{chars.slice(hit.start, hit.end)}</mark>
+      {chars.slice(hit.end)}
+    </>
+  );
+}
+
+function locationOf({
+  document,
+  title,
+  entry,
+  version,
+  confirmed,
+}: Schema["Record"]) {
+  return [
+    document === "demo" ? "合成档案" : document,
+    title,
+    entry.unit,
+    entry.section === title ? "" : entry.section,
+    entry.branch && "分支 " + entry.branch,
+    "L" + entry.line,
+    (confirmed ? "" : "推定 ") + "v" + version,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function Evidence({
+  hit,
+  scope,
+  close,
+}: {
+  hit: Hit;
+  scope: string;
+  close: () => void;
+}) {
+  const [context, setContext] = useState<Schema["Context"]>();
+  const [full, setFull] = useState(false);
+  const [error, setError] = useState("");
+  const panel = useRef<HTMLDialogElement>(null);
+  const target = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panel.current?.showModal();
+  }, []);
   useEffect(() => {
     const ctl = new AbortController();
-    async function read<T>(path: string): Promise<T> {
-      const r = await fetch(path, {signal: ctl.signal});
-      if (!r.ok) throw Error();
-      return r.json();
-    }
-    setState("loading");
-    Promise.all([read<Health>("/api/health"), read<Sample[]>("/api/samples?q="+encodeURIComponent(query))])
-      .then(([info, items]) => {
-        if (ctl.signal.aborted) return;
-        setHealth(info); setRows(items); setState("ready");
-      }).catch(() => { if (!ctl.signal.aborted) setState("error"); });
+    const params = new URLSearchParams(scope);
+    params.set("revision", hit.record.revision);
+    params.set("start", String(hit.start));
+    params.set("end", String(hit.end));
+    params.set("full", String(full));
+    read<Schema["Context"]>(
+      "evidence/" + hit.record.atom + "?" + params,
+      ctl.signal,
+    )
+      .then(setContext)
+      .catch((e) => {
+        if (!ctl.signal.aborted) setError(e.message);
+      });
     return () => ctl.abort();
-  }, [query, attempt]);
-  return <main>
-    <header><b>◈　1999RAG <small>V2</small></b><span>本机档案　/　M0</span></header>
-    <section>
-      <div className="seal" aria-hidden="true">✴</div>
-      <small>ARCHIVE　 /　 001</small>
-      <h1>灯塔值夜簿</h1>
-      <p>离线检索演示 · 以下为虚构样例，未接入游戏原文。</p>
-      <form onSubmit={e=>{e.preventDefault(); setQuery(text.trim()); retry(attempt+1)}}>
-        <input value={text} onChange={e=>setText(e.target.value)} placeholder="搜索台词，例如「灯」" maxLength={256} aria-label="搜索台词"/>
-        <button>检索</button>
-      </form>
-    </section>
-    <div role="status">{state==="loading"?"正在读取…":state==="error"?"读取失败，请检查服务后重新检索":<>
-      <nav><span>{query?"匹配 "+rows.length+" 条":"全部 "+health?.sample_count+" 条"}</span>
-      {query && <button onClick={()=>{setText("");setQuery("")}}>查看全部</button>}</nav>
-      {!rows.length && <p>没有找到包含“{query}”的台词。</p>}
-      {rows.map(r=><article key={r.id}><small>0{r.id}</small><strong>{r.speaker}</strong>
-        <div>{query ? r.body.split(query).map((part,i)=><span key={i}>{i>0 && <mark>{query}</mark>}{part}</span>) : r.body}</div></article>)}
-    </>}</div>
-  </main>
+  }, [hit, scope, full]);
+  useEffect(() => {
+    target.current?.scrollIntoView({ block: "center" });
+  }, [context]);
+  return (
+    <dialog
+      ref={panel}
+      className={full ? "reader" : ""}
+      onCancel={close}
+      aria-label={full ? "原文阅读" : "证据预览"}
+    >
+      <header>
+        <strong>{full ? "原文阅读" : "证据预览"}</strong>
+        {context?.target && (
+          <button className="toggle" onClick={() => setFull(!full)}>
+            {full ? "返回前后文" : "跳转原文"}
+          </button>
+        )}
+        <button onClick={close}>关闭 ×</button>
+      </header>
+      <p>{locationOf(hit.record)}</p>
+      {error ||
+        (!context ? (
+          "读取中…"
+        ) : context.status === "revised" ? (
+          "原文已修订，请重新检索。"
+        ) : !context.target ? (
+          "该引用已失效或不在检索范围内。"
+        ) : (
+          <>
+            <small>
+              {full
+                ? "当前范围内的完整段落或分支"
+                : "同一段落或分支，前后各最多三条"}
+            </small>
+            {context.rows.map((row) => {
+              const selected = row.atom === hit.record.atom;
+              return (
+                <div
+                  className={selected ? "line focus" : "line"}
+                  ref={selected ? target : null}
+                  key={row.atom}
+                >
+                  <small>
+                    L{row.entry.line}　
+                    {row.entry.speaker || labels[row.entry.kind]}
+                  </small>
+                  <div>
+                    {selected ? (
+                      <Highlight hit={context.target!} />
+                    ) : (
+                      row.entry.body
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        ))}
+    </dialog>
+  );
+}
+
+export default function Archive() {
+  const [catalog, setCatalog] = useState<Schema["Catalog"]>();
+  const [q, setQ] = useState("灯");
+  const [through, setThrough] = useState("");
+  const [versions, setVersions] = useState<string[]>([]);
+  const [category, setCategory] = useState("");
+  const [kind, setKind] = useState("");
+  const [result, setResult] = useState<Schema["Result"]>();
+  const [scope, setScope] = useState("");
+  const [selected, setSelected] = useState<Hit>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const running = useRef<AbortController | null>(null);
+  async function search(params: string, more = false) {
+    running.current?.abort();
+    const ctl = (running.current = new AbortController());
+    setBusy(true);
+    setError("");
+    if (!more) {
+      setResult(undefined);
+      setScope(params);
+    }
+    const request = new URLSearchParams(params);
+    if (more && result?.cursor) request.set("cursor", result.cursor);
+    try {
+      const data = await read<Schema["Result"]>(
+        "search?" + request,
+        ctl.signal,
+      );
+      if (!ctl.signal.aborted)
+        setResult(
+          more && result
+            ? { ...data, hits: [...result.hits, ...data.hits] }
+            : data,
+        );
+    } catch (e) {
+      if (!ctl.signal.aborted) setError((e as Error).message);
+    } finally {
+      if (!ctl.signal.aborted) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    const ctl = new AbortController();
+    read<Schema["Catalog"]>("catalog", ctl.signal)
+      .then(setCatalog)
+      .catch(() => {
+        if (!ctl.signal.aborted) setError("目录读取失败，请刷新页面。");
+      });
+    void search("q=" + encodeURIComponent("灯"));
+    return () => {
+      ctl.abort();
+      running.current?.abort();
+    };
+  }, []);
+  const docs = catalog?.documents ?? [];
+  const vs = [...new Set(docs.map((d) => d.version))].sort((a, b) =>
+    a.localeCompare(b, "en", { numeric: true }),
+  );
+  const submitted = new URLSearchParams(scope);
+  const exportPath =
+    "/api/export?" + scope + "&release=" + result?.release + "&fmt=";
+  return (
+    <main>
+      <header>
+        <b>
+          ◈　1999RAG <small>V2</small>
+        </b>
+        <span>离线档案　/　M1</span>
+      </header>
+      <section>
+        <div className="seal" aria-hidden="true">
+          ✴
+        </div>
+        <small>STORY　 /　 ARCHIVE</small>
+        <h1>原文查证</h1>
+        <p>
+          {docs.some((d) => d.key !== "demo")
+            ? "已收录 " + docs.map((d) => d.title).join("、") + "（含合成档案）"
+            : "合成档案 · 灯塔值夜簿。尚未导入游戏样本。"}
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const params = new URLSearchParams({ q });
+            if (through) params.set("through", through);
+            if (versions.length) params.set("versions", versions.join(","));
+            if (category) params.set("categories", category);
+            if (kind) params.set("kinds", kind);
+            void search(params.toString());
+          }}
+        >
+          <div className="bar">
+            <textarea
+              aria-label="搜索原文"
+              rows={1}
+              value={q}
+              required
+              maxLength={256}
+              placeholder="输入原文片段"
+              onChange={(e) => setQ(e.target.value)}
+              onKeyDown={(e) => {
+                if (
+                  e.key === "Enter" &&
+                  !e.shiftKey &&
+                  !e.nativeEvent.isComposing
+                ) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <button disabled={!q.trim()}>检索</button>
+          </div>
+          <div className="filters">
+            <select
+              aria-label="资料分类"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <option value="">全部分类</option>
+              {[...new Set(docs.map((d) => d.category))].map((c) => (
+                <option value={c} key={c}>
+                  {labels[c]}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="条目类型"
+              value={kind}
+              onChange={(e) => setKind(e.target.value)}
+            >
+              <option value="">全部类型</option>
+              {catalog?.kinds.map((k) => (
+                <option value={k} key={k}>
+                  {labels[k] || k}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="截至版本"
+              value={through}
+              onChange={(e) => {
+                setThrough(e.target.value);
+                setVersions([]);
+              }}
+            >
+              <option value="">不限截止版本</option>
+              {vs.map((v) => (
+                <option key={v} value={v}>
+                  截至 {v}
+                </option>
+              ))}
+            </select>
+            <span>指定版本</span>
+            {vs.map((v) => (
+              <label key={v}>
+                <input
+                  type="checkbox"
+                  checked={versions.includes(v)}
+                  onChange={(e) => {
+                    setThrough("");
+                    setVersions(
+                      e.target.checked
+                        ? [...versions, v]
+                        : versions.filter((x) => x !== v),
+                    );
+                  }}
+                />
+                {v}
+              </label>
+            ))}
+          </div>
+        </form>
+      </section>
+      <div role="status">{error || (busy ? "正在检索…" : "")}</div>
+      {result && (
+        <>
+          <nav>
+            <span>
+              “{submitted.get("q")}” · {result.entries} 条原文 / {result.total}{" "}
+              处命中
+            </span>
+            <span>
+              <a href={exportPath + "csv"}>导出 CSV</a>　
+              <a href={exportPath + "md"}>Markdown</a>
+            </span>
+          </nav>
+          <p className="summary">
+            {[...submitted]
+              .filter(([k]) => k !== "q")
+              .map(
+                ([k, v]) =>
+                  ({
+                    through: "截至 ",
+                    versions: "版本 ",
+                    categories: "分类 ",
+                    kinds: "类型 ",
+                  })[k] + (labels[v] || v),
+              )
+              .join(" · ") || "全部资料"}
+            {Object.entries(result.excluded).map(([k, n]) => (
+              <span key={k}>
+                　{labels[k]}：{n} 条
+              </span>
+            ))}
+          </p>
+          {!result.total && <p>当前范围内未找到匹配的原文。</p>}
+          {result.hits.map((h) => (
+            <article key={h.record.atom + ":" + h.start}>
+              <small>
+                {h.record.entry.speaker || labels[h.record.entry.kind]}
+              </small>
+              <div>
+                <div className="text">
+                  <Highlight hit={h} />
+                </div>
+                <p>{locationOf(h.record)}</p>
+              </div>
+              <button onClick={() => setSelected(h)}>查看证据</button>
+            </article>
+          ))}
+          {result.cursor && (
+            <button disabled={busy} onClick={() => search(scope, true)}>
+              查看更多
+            </button>
+          )}
+        </>
+      )}
+      {selected && (
+        <Evidence
+          hit={selected}
+          scope={scope}
+          close={() => setSelected(undefined)}
+        />
+      )}
+    </main>
+  );
 }

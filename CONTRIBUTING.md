@@ -18,3 +18,14 @@ FastAPI 模型定义 HTTP 契约。接口变更时提交两份生成结果，并
 应用包位于 src/rag1999。domain 存放业务类型，ports 定义存储接口，application 编排用例，adapters 实现外部访问，bootstrap 组装依赖，entrypoints 提供 API 和后台进程入口。数据库升级经独立 migrate 服务运行。
 
 使用独立检出目录、未占用端口和专有项目名进行集成验收。所有 rag.ps1 命令都传相同的 `-Project rag1999v2-test-local`。不要针对日常使用的数据库执行测试写入。
+
+### M1 复核
+
+在独立检出目录设置 `$env:RAG_HTTP_PORT=18791`，使用上述测试项目名运行 init 和 start。以下数据库测试必须仅针对独立测试卷。浏览器脚本需要 Edge 和 Python Playwright，未指定语料时仅验证合成档案。
+
+```powershell
+Get-Content -Encoding utf8 -Raw tests/integration/archive_transactions.py | docker compose -p rag1999v2-test-local exec -T app python -
+uv run --with playwright python tests/e2e/verify_archive.py --port 18791
+```
+
+如需真实样本测试，按 README 导入指定目录并传相同测试项目名。重跑浏览器脚本时加 `--source <mainline目录>`，将独立扫描原文件并比较 API 游标分页及完整导出。不同源文件用行号、单元和分支定位，真实语料、浏览器下载与日志不提交。
